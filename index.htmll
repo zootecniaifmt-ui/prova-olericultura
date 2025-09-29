@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sistema de Prova de Olericultura</title>
+  <!-- Biblioteca para geração de PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+      background-color: #f4f6f8;
+      color: #333;
+    }
+    h1, h2, h3 {
+      margin: 0;
+    }
+    /* Tela inicial */
+    #welcome-screen {
+      max-width: 800px;
+      margin: 20px auto;
+      padding: 20px;
+      background-color: #fff;
+      border-radius: 8px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+    #welcome-screen ul {
+      list-style: none;
+      padding-left: 0;
+    }
+    #welcome-screen ul li::before {
+      content: '• ';
+      color: #4caf50;
+    }
+    label {
+      display: block;
+      margin-top: 10px;
+    }
+    input[type="text"], input[type="email"], select {
+      width: 100%;
+      padding: 8px;
+      margin-top: 5px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      box-sizing: border-box;
+    }
+    button {
+      background-color: #4caf50;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      padding: 10px 20px;
+      margin-top: 20px;
+      cursor: pointer;
+      font-size: 1em;
+    }
+    button:disabled {
+      background-color: #a5d6a7;
+      cursor: not-allowed;
+    }
+    /* Tela de prova */
+    #quiz-screen {
+      max-width: 800px;
+      margin: 20px auto;
+      padding: 20px;
+      background-color: #fff;
+      border-radius: 8px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+    #header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    #progress-container {
+      margin-bottom: 15px;
+    }
+    .progress-bar-bg {
+      width: 100%;
+      background-color: #e0e0e0;
+      border-radius: 5px;
+      overflow: hidden;
+      height: 12px;
+      margin-top: 5px;
+    }
+    .progress-bar-fill {
+      width: 0%;
+      height: 100%;
+      background-color: #4caf50;
+    }
+    #question-container {
+      margin-bottom: 20px;
+    }
+    .nav-buttons {
+      text-align: center;
+    }
+    .nav-buttons button {
+      margin: 0 5px;
+    }
+    #final-screen {
+      max-width: 800px;
+      margin: 20px auto;
+      padding: 20px;
+      background-color: #fff;
+      border-radius: 8px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+    textarea.answer {
+      width: 100%;
+      height: 100px;
+      padding: 8px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      resize: vertical;
+    }
+    .option {
+      margin: 5px 0;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <!-- Tela inicial -->
+  <div id="welcome-screen">
+    <h1>Sistema de Prova de Olericultura</h1>
+    <p>Preencha seus dados pessoais para iniciar a prova</p>
+    <form id="startForm">
+      <label>Nome Completo *
+        <input type="text" id="studentName" required />
+      </label>
+      <label>Email *
+        <input type="email" id="studentEmail" required />
+      </label>
+      <label>Turma *
+        <select id="studentClass" required>
+          <option value="">Selecione sua turma</option>
+          <option>AGR-301</option>
+          <option>AGR-302</option>
+          <option>AGR-303</option>
+          <option>ZOO-201</option>
+          <option>ZOO-202</option>
+          <option>ENG-401</option>
+        </select>
+      </label>
+      <button type="button" id="startBtn">Iniciar Prova</button>
+    </form>
+    <h3>Informações da Prova</h3>
+    <ul>
+      <li>25 questões objetivas (múltipla escolha)</li>
+      <li>5 questões dissertativas (contextualizadas)</li>
+      <li>Nota máxima: 100 pontos (4 pontos por questão objetiva)</li>
+      <li>Sistema anti-cola habilitado (altera status se a aba perder foco)</li>
+      <li>Geração de PDF ao final para envio manual</li>
+    </ul>
+  </div>
+  <!-- Tela de prova -->
+  <div id="quiz-screen" style="display:none;">
+    <div id="header">
+      <div>Aluno: <span id="studentNameDisplay"></span></div>
+      <div id="timer">⏱️ 00:00</div>
+      <div id="status">Online</div>
+    </div>
+    <div id="progress-container">
+      <div id="questionCounter">Questão 1 de 30</div>
+      <div class="progress-bar-bg">
+        <div id="progress-bar" class="progress-bar-fill"></div>
+      </div>
+    </div>
+    <div id="question-container"></div>
+    <div class="nav-buttons">
+      <button type="button" id="prevBtn">⬅️ Anterior</button>
+      <button type="button" id="nextBtn">Próxima ➡️</button>
+      <button type="button" id="finishBtn">Finalizar Prova</button>
+    </div>
+  </div>
+  <!-- Tela final -->
+  <div id="final-screen" style="display:none;">
+    <h2>Prova Finalizada!</h2>
+    <p>Parabéns por completar a prova de Olericultura</p>
+    <div id="results-summary"></div>
+    <button type="button" id="generatePdfBtn">Gerar PDF dos Resultados</button>
+    <h4>Instruções para Envio</h4>
+    <ol>
+      <li>Clique no botão "Gerar PDF" acima</li>
+      <li>Aguarde o download automático do arquivo</li>
+      <li>Envie o PDF por e‑mail para o professor em carlos.luiz_12@hotmail.com</li>
+      <li>Ou compartilhe via WhatsApp se solicitado</li>
+    </ol>
+    <button type="button" id="restartBtn">Nova Prova</button>
+  </div>
+
+  <script>
+    // Questões da prova (25 objetivas + 5 dissertativas)
+    const questions = [
+      { q: '1. O termo olericultura tem origem no latim. Qual é o significado etimológico desse termo?', type: 'MC', options: ['Cultivo de plantas arbóreas', 'Cultivo de plantas herbáceas', 'Ciência que estuda frutas', 'Cultivo de plantas ornamentais'], correct: 'Cultivo de plantas herbáceas' },
+      { q: '2. Conceitualmente, a olericultura trata do cultivo de espécies vegetais…', type: 'MC', options: ['Arbóreas utilizadas para madeira', 'Herbáceas cujas partes ou o todo são utilizadas na alimentação humana', 'Cereais e oleaginosas', 'Plantas ornamentais'], correct: 'Herbáceas cujas partes ou o todo são utilizadas na alimentação humana' },
+      { q: '3. Qual das alternativas apresenta corretamente um ciclo cultural curto e um ciclo cultural longo entre hortaliças?', type: 'MC', options: ['Rabanete 25–35 dias; aspargo 12 anos', 'Rabanete 12 anos; aspargo 25–35 dias', 'Taro 25–35 dias; rabanete 9 meses', 'Mandioquinha-salsa 25–35 dias; taro 9 meses'], correct: 'Rabanete 25–35 dias; aspargo 12 anos' },
+      { q: '4. Segundo Puiatti, por que o termo “hortaliça” é mais apropriado que “verduras” e “legumes”?', type: 'MC', options: ['Porque é incompreensível', 'Porque é mais claro e utilizado nos meios acadêmico e popular, abrangendo todas as partes comestíveis das plantas', 'Porque se refere apenas a frutas', 'Porque é usado apenas na língua inglesa'], correct: 'Porque é mais claro e utilizado nos meios acadêmico e popular, abrangendo todas as partes comestíveis das plantas' },
+      { q: '5. Segundo Puiatti, as hortaliças apresentam valores econômico, social, nutricional e protetor. O valor social refere-se a:', type: 'MC', options: ['Gerar renda', 'Gerar postos de trabalho e evitar êxodo rural', 'Fornecer vitaminas', 'Proteger contra radicais livres'], correct: 'Gerar postos de trabalho e evitar êxodo rural' },
+      { q: '6. De acordo com a classificação técnica das hortaliças, as hortaliças de folha, flor ou haste (FFH) são aquelas cujas partes aproveitáveis situam-se…', type: 'MC', options: ['Dentro do solo', 'Acima do solo, sendo tenras e suculentas', 'Apenas frutos maduros', 'Somente sementes'], correct: 'Acima do solo, sendo tenras e suculentas' },
+      { q: '7. As hortaliças de raiz, tubérculo, bulbo ou rizoma (RTBR) incluem:', type: 'MC', options: ['Tomate', 'Beterraba', 'Alface', 'Couve-flor'], correct: 'Beterraba' },
+      { q: '8. Qual das combinações abaixo corresponde à família botânica e parte utilizada de “Batata”?', type: 'MC', options: ['Solanaceae – tubérculo', 'Apiaceae – raiz', 'Asteraceae – folha', 'Brassicaceae – flor'], correct: 'Solanaceae – tubérculo' },
+      { q: '9. Qual das alternativas relaciona corretamente a hortaliça com sua classificação técnica?', type: 'MC', options: ['Cenoura – Fruto', 'Pepino – Fruto', 'Couve-flor – RTBR', 'Rúcula – Tubérculo'], correct: 'Pepino – Fruto' },
+      { q: '10. A principal diferença entre exploração especializada e industrial de hortaliças está em que na exploração industrial…', type: 'MC', options: ['O produtor escolhe o que plantar', 'A agroindústria decide a espécie, cultivar, quando e quanto plantar', 'Não há contratos de produção', 'Os cultivos são sempre diversificados'], correct: 'A agroindústria decide a espécie, cultivar, quando e quanto plantar' },
+      { q: '11. Nas hortas domésticas/comunitárias/escolares, a produção se destina principalmente a:', type: 'MC', options: ['Abastecer o mercado atacadista', 'Exportação', 'Alimentação da família e/ou da comunidade, além de uso educativo ou terapêutico', 'Indústria de alimentos'], correct: 'Alimentação da família e/ou da comunidade, além de uso educativo ou terapêutico' },
+      { q: '12. O cultivo em ambiente protegido (estufas) normalmente é utilizado para hortaliças com elevado valor agregado porque:', type: 'MC', options: ['O custo de implantação e manutenção é baixo', 'O custo de produção é mais elevado do que a campo, exigindo culturas de alto valor', 'Não requer controle do clima', 'Não protege contra fitopatógenos'], correct: 'O custo de produção é mais elevado do que a campo, exigindo culturas de alto valor' },
+      { q: '13. Por que o cultivo a céu aberto é dificultado em determinadas regiões e épocas no Norte e Sul do Brasil?', type: 'MC', options: ['Devido à forte radiação solar', 'Devido a fortes chuvas e calor no Norte e geadas no Sul', 'Devido à baixa fertilidade do solo', 'Por falta de sementes'], correct: 'Devido a fortes chuvas e calor no Norte e geadas no Sul' },
+      { q: '14. O sistema de produção orgânica de hortaliças exige:', type: 'MC', options: ['Uso intensivo de defensivos químicos', 'Certificação auditada por órgão credenciado', 'Ausência de monitoramento', 'Produção sem critérios técnicos'], correct: 'Certificação auditada por órgão credenciado' },
+      { q: '15. No sistema orgânico, a certificação participativa é uma alternativa para:', type: 'MC', options: ['Aumentar custos de certificação', 'Reduzir custos da certificação', 'Eliminar o selo identificador', 'Abandonar auditorias totalmente'], correct: 'Reduzir custos da certificação' },
+      { q: '16. A maioria das espécies olerícolas no Brasil é propagada por:', type: 'MC', options: ['Estacas', 'Sementes ou fruto com semente (propagação seminífera)', 'Divisão de rizoma', 'Mergulhia'], correct: 'Sementes ou fruto com semente (propagação seminífera)' },
+      { q: '17. Algumas espécies, como alho e batata, são propagadas exclusivamente de forma:', type: 'MC', options: ['Sexuada', 'Seminífera', 'Vegetativa (assexuada)', 'Por sementes híbridas'], correct: 'Vegetativa (assexuada)' },
+      { q: '18. Na propagação seminífera, as sementes são formadas a partir da união de gametas masculinos com o gameta feminino e os núcleos polares em um processo denominado:', type: 'MC', options: ['Polinização', 'Dupla fertilização', 'Embriogênese', 'Partenogênese'], correct: 'Dupla fertilização' },
+      { q: '19. Uma das principais vantagens da propagação seminífera é que as sementes:', type: 'MC', options: ['Apresentam baixo custo e pequeno volume para armazenamento, facilitando o transporte', 'Não podem ser armazenadas', 'Exigem transporte complexo', 'Têm viabilidade muito curta'], correct: 'Apresentam baixo custo e pequeno volume para armazenamento, facilitando o transporte' },
+      { q: '20. No cálculo de adubação, a adubação de plantio ou de fundação deve incluir:', type: 'MC', options: ['Nutrientes facilmente lixiviados, como N e K', 'Toda a matéria orgânica e nutrientes de baixa lixiviação, como P e micronutrientes', 'Apenas água', 'Nenhum adubo'], correct: 'Toda a matéria orgânica e nutrientes de baixa lixiviação, como P e micronutrientes' },
+      { q: '21. Na adubação de cobertura, aplicam-se sobretudo os nutrientes sujeitos à lixiviação no solo, como:', type: 'MC', options: ['Fósforo e micronutrientes', 'Nitrogênio e potássio', 'Cálcio e magnésio', 'Ferro e zinco'], correct: 'Nitrogênio e potássio' },
+      { q: '22. O fenômeno de lixiviação refere-se à:', type: 'MC', options: ['Perda de nutrientes por volatilização', 'Remoção de nutrientes em solução pela passagem de água no solo', 'Evapotranspiração', 'Absorção de nutrientes pelos microrganismos'], correct: 'Remoção de nutrientes em solução pela passagem de água no solo' },
+      { q: '23. No cultivo em solução nutritiva, o sistema de lâmina recirculante denominado NFT é especialmente utilizado para:', type: 'MC', options: ['Hortaliças de raiz', 'Hortaliças folhosas', 'Frutas arbóreas', 'Grandes culturas como soja'], correct: 'Hortaliças folhosas' },
+      { q: '24. Qual das seguintes famílias ou grupos de hortaliças é classificada como “FFH”?', type: 'MC', options: ['Brássicas (couve, brócolis, couve-flor)', 'Solanáceas (batata, tomate)', 'Quenopodiáceas (beterraba)', 'Cucurbitáceas (pepino, abóbora)'], correct: 'Brássicas (couve, brócolis, couve-flor)' },
+      { q: '25. Segundo a Associação Brasileira do Comércio de Sementes e Mudas (ABCSEM), a cadeia produtiva de hortaliças no Brasil movimenta anualmente cerca de:', type: 'MC', options: ['R$55 bilhões e 820 mil hectares cultivados', 'R$23,3 bilhões e 1,5 milhão de hectares', 'R$10 bilhões e 500 mil hectares', 'R$4,5 bilhões e 100 mil hectares'], correct: 'R$55 bilhões e 820 mil hectares cultivados' },
+      { q: '26. Um produtor familiar pretende iniciar uma horta comunitária em sua cidade. Considerando os tipos de exploração de hortas no Brasil, descreva duas características fundamentais desse tipo de exploração e explique como a horta pode beneficiar a comunidade.', type: 'SA' },
+      { q: '27. Imagine que você está planejando implantar uma pequena horta orgânica. Quais são as exigências necessárias para que a produção seja certificada como orgânica e quais estratégias podem ser adotadas para reduzir os custos de certificação?', type: 'SA' },
+      { q: '28. Suponha que uma região sofre com chuvas intensas no verão e geadas no inverno. Explique por que o cultivo em ambiente protegido pode ser uma alternativa e cite três espécies que se beneficiariam desse tipo de cultivo.', type: 'SA' },
+      { q: '29. Você precisa escolher entre propagar uma cultura de batata por sementes ou vegetativamente. Quais são as vantagens da propagação seminífera e por que, no caso da batata, a propagação vegetativa é preferida?', type: 'SA' },
+      { q: '30. Considere a adubação de uma cultura de meloeiro com base na análise de solo. Explique por que a adubação deve ser dividida em plantio e cobertura e cite quais nutrientes são aplicados em cada fase.', type: 'SA' }
+    ];
+
+    let currentQuestion = 0;
+    let answers = {};
+    let timerInterval;
+    let secondsElapsed = 0;
+
+    const startBtn = document.getElementById('startBtn');
+    const welcomeScreen = document.getElementById('welcome-screen');
+    const quizScreen = document.getElementById('quiz-screen');
+    const finalScreen = document.getElementById('final-screen');
+    const studentNameInput = document.getElementById('studentName');
+    const studentEmailInput = document.getElementById('studentEmail');
+    const studentClassInput = document.getElementById('studentClass');
+    const studentNameDisplay = document.getElementById('studentNameDisplay');
+    const timerDisplay = document.getElementById('timer');
+    const statusDisplay = document.getElementById('status');
+    const questionCounter = document.getElementById('questionCounter');
+    const progressBar = document.getElementById('progress-bar');
+    const questionContainer = document.getElementById('question-container');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const finishBtn = document.getElementById('finishBtn');
+    const resultsSummary = document.getElementById('results-summary');
+    const generatePdfBtn = document.getElementById('generatePdfBtn');
+    const restartBtn = document.getElementById('restartBtn');
+
+    function formatTime(totalSeconds) {
+      const minutes = Math.floor(totalSeconds / 60).toString().padStart(2, '0');
+      const seconds = (totalSeconds % 60).toString().padStart(2, '0');
+      return `${minutes}:${seconds}`;
+    }
+
+    function startTimer() {
+      timerInterval = setInterval(() => {
+        secondsElapsed++;
+        timerDisplay.textContent = `⏱️ ${formatTime(secondsElapsed)}`;
+      }, 1000);
+    }
+
+    function stopTimer() {
+      clearInterval(timerInterval);
+    }
+
+    function updateProgress() {
+      questionCounter.textContent = `Questão ${currentQuestion + 1} de ${questions.length}`;
+      const percent = ((currentQuestion) / questions.length) * 100;
+      progressBar.style.width = percent + '%';
+    }
+
+    function renderQuestion() {
+      const q = questions[currentQuestion];
+      questionContainer.innerHTML = '';
+      const h3 = document.createElement('h3');
+      h3.textContent = q.q;
+      questionContainer.appendChild(h3);
+      if (q.type === 'MC') {
+        q.options.forEach(option => {
+          const label = document.createElement('label');
+          label.classList.add('option');
+          const radio = document.createElement('input');
+          radio.type = 'radio';
+          radio.name = 'q' + (currentQuestion + 1);
+          radio.value = option;
+          if (answers[currentQuestion] === option) {
+            radio.checked = true;
+          }
+          radio.addEventListener('change', () => {
+            answers[currentQuestion] = option;
+            saveProgress();
+          });
+          label.appendChild(radio);
+          label.appendChild(document.createTextNode(' ' + option));
+          questionContainer.appendChild(label);
+        });
+      } else {
+        const textarea = document.createElement('textarea');
+        textarea.classList.add('answer');
+        textarea.value = answers[currentQuestion] || '';
+        textarea.setAttribute('onpaste', 'return false;');
+        textarea.addEventListener('input', () => {
+          answers[currentQuestion] = textarea.value;
+          saveProgress();
+        });
+        questionContainer.appendChild(textarea);
+      }
+      updateProgress();
+      // Atualiza visibilidade dos botões
+      prevBtn.disabled = currentQuestion === 0;
+      nextBtn.style.display = currentQuestion < questions.length - 1 ? 'inline-block' : 'none';
+      finishBtn.style.display = currentQuestion === questions.length - 1 ? 'inline-block' : 'none';
+    }
+
+    function saveProgress() {
+      const data = {
+        answers,
+        currentQuestion,
+        secondsElapsed,
+        studentName: studentNameDisplay.textContent,
+        studentEmail: studentEmailInput.value,
+        studentClass: studentClassInput.value
+      };
+      localStorage.setItem('olericulturaQuizProgress', JSON.stringify(data));
+    }
+
+    function loadProgress() {
+      const saved = localStorage.getItem('olericulturaQuizProgress');
+      if (saved) {
+        try {
+          const data = JSON.parse(saved);
+          answers = data.answers || {};
+          currentQuestion = data.currentQuestion || 0;
+          secondsElapsed = data.secondsElapsed || 0;
+          studentNameDisplay.textContent = data.studentName || '';
+          studentNameInput.value = data.studentName || '';
+          studentEmailInput.value = data.studentEmail || '';
+          studentClassInput.value = data.studentClass || '';
+          timerDisplay.textContent = `⏱️ ${formatTime(secondsElapsed)}`;
+          return true;
+        } catch (e) {
+          console.error('Falha ao carregar progresso:', e);
+        }
+      }
+      return false;
+    }
+
+    function clearProgress() {
+      localStorage.removeItem('olericulturaQuizProgress');
+    }
+
+    function calculateScore() {
+      let score = 0;
+      // 4 pontos por questão objetiva correta
+      for (let i = 0; i < 25; i++) {
+        const q = questions[i];
+        if (q.type === 'MC' && answers[i] === q.correct) {
+          score += 4;
+        }
+      }
+      return score;
+    }
+
+    function showResults() {
+      stopTimer();
+      quizScreen.style.display = 'none';
+      finalScreen.style.display = 'block';
+      const score = calculateScore();
+      const correctCount = score / 4;
+      const percent = score;
+      resultsSummary.innerHTML = '';
+      const p1 = document.createElement('p');
+      p1.textContent = `${correctCount} Questões Objetivas Corretas de 25 questões`;
+      const p2 = document.createElement('p');
+      p2.textContent = `${score} Pontos Totais de 100 pontos`;
+      const p3 = document.createElement('p');
+      p3.textContent = `${percent}% Percentual`;
+      const p4 = document.createElement('p');
+      p4.textContent = `Tempo Total: ${formatTime(secondsElapsed)}`;
+      resultsSummary.appendChild(p1);
+      resultsSummary.appendChild(p2);
+      resultsSummary.appendChild(p3);
+      resultsSummary.appendChild(p4);
+      clearProgress();
+    }
+
+    function generatePDF() {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+      let y = 10;
+      doc.setFontSize(12);
+      doc.text('Resultado da Prova de Olericultura', 10, y);
+      y += 10;
+      doc.text(`Aluno: ${studentNameDisplay.textContent}`, 10, y);
+      y += 8;
+      doc.text(`E-mail: ${studentEmailInput.value}`, 10, y);
+      y += 8;
+      doc.text(`Turma: ${studentClassInput.value}`, 10, y);
+      y += 8;
+      doc.text(`Tempo Total: ${formatTime(secondsElapsed)}`, 10, y);
+      y += 10;
+      doc.text('Pontuação:', 10, y);
+      y += 8;
+      const score = calculateScore();
+      doc.text(`Questões corretas: ${score / 4} de 25`, 10, y);
+      y += 8;
+      doc.text(`Pontuação total: ${score}/100`, 10, y);
+      y += 8;
+      doc.text(`Percentual: ${(score)}%`, 10, y);
+      y += 10;
+      doc.text('Respostas Objetivas:', 10, y);
+      y += 8;
+      for (let i = 0; i < 25; i++) {
+        doc.text(`${i+1}. ${answers[i] || '-'}`, 10, y);
+        y += 6;
+        if (y > 280) {
+          doc.addPage();
+          y = 10;
+        }
+      }
+      y += 4;
+      doc.text('Respostas Dissertativas:', 10, y);
+      y += 8;
+      for (let i = 25; i < questions.length; i++) {
+        const answerText = answers[i] || '';
+        doc.text(`${i+1}. ${answerText}`, 10, y);
+        y += 8;
+        if (y > 280) {
+          doc.addPage();
+          y = 10;
+        }
+      }
+      doc.save('resultado_prova_olericultura.pdf');
+    }
+
+    // Evento de início
+    startBtn.addEventListener('click', () => {
+      if (!studentNameInput.value || !studentEmailInput.value || !studentClassInput.value) {
+        alert('Preencha todos os campos obrigatórios.');
+        return;
+      }
+      // Preparação
+      studentNameDisplay.textContent = studentNameInput.value;
+      welcomeScreen.style.display = 'none';
+      quizScreen.style.display = 'block';
+      secondsElapsed = 0;
+      startTimer();
+      renderQuestion();
+      saveProgress();
+    });
+
+    prevBtn.addEventListener('click', () => {
+      if (currentQuestion > 0) {
+        currentQuestion--;
+        renderQuestion();
+      }
+    });
+
+    nextBtn.addEventListener('click', () => {
+      if (currentQuestion < questions.length - 1) {
+        currentQuestion++;
+        renderQuestion();
+      }
+    });
+
+    finishBtn.addEventListener('click', () => {
+      if (confirm('Tem certeza que deseja finalizar a prova? Após finalizar, não será possível alterar as respostas.')) {
+        showResults();
+      }
+    });
+
+    generatePdfBtn.addEventListener('click', () => {
+      generatePDF();
+    });
+
+    restartBtn.addEventListener('click', () => {
+      location.reload();
+    });
+
+    // Anti-cola: detecta se a aba perde o foco
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        statusDisplay.textContent = 'Pausado';
+        statusDisplay.style.color = 'red';
+        // Poderíamos pausar temporariamente, mas para simplicidade apenas avisamos
+      } else {
+        statusDisplay.textContent = 'Online';
+        statusDisplay.style.color = 'green';
+      }
+    });
+
+    // Carrega progresso salvo, se houver
+    window.addEventListener('load', () => {
+      if (loadProgress()) {
+        if (confirm('Encontramos uma prova em andamento. Deseja continuar de onde parou?')) {
+          welcomeScreen.style.display = 'none';
+          quizScreen.style.display = 'block';
+          startTimer();
+          renderQuestion();
+        } else {
+          clearProgress();
+        }
+      }
+    });
+  </script>
+</body>
+</html>
